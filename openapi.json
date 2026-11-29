@@ -325,7 +325,7 @@
     },
     "/api/v2/zones/republish": {
       "post": {
-        "description": "Enqueues one geo.zone.upserted.v1 per zone in the outbox; the relay publishes them asynchronously.\n\nRequires a platform administrator (super_admin); other users and API keys get 403 PLATFORM_ADMIN_REQUIRED.",
+        "description": "Enqueues one geo.zone.upserted.v1 per zone in the outbox; the relay publishes them asynchronously.\n\nRequires a platform administrator (super_admin); other users get 403 PLATFORM_ADMIN_REQUIRED, and API keys are not accepted on this route (401 INVALID_API_KEY).",
         "operationId": "ZonesController_republish",
         "parameters": [],
         "responses": {
@@ -630,7 +630,7 @@
   "info": {
     "title": "AIS Maritime Intelligence — AIS ITS Geo Service",
     "description": "Zones and geofences registry: validated GeoJSON zones, map layers and the GEO zone snapshot stream",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "contact": {}
   },
   "tags": [

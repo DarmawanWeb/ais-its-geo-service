@@ -147,6 +147,41 @@ describe('zone events through the outbox', () => {
       targetType: 'zone',
       targetId: id,
       meta: { kind: 'restricted' },
+      labels: { targetLabel: 'Test zone' },
+    });
+
+    // Each record names the zone as its change left it (labels.targetLabel):
+    // the new name after a rename, the deleted zone's name for the delete.
+    const auditOf = (action: string) =>
+      waitFor(
+        async () => {
+          const last = await lastMessage(
+            service.app,
+            'AUDIT',
+            subjects.audit(SERVICE.name),
+          );
+          return last?.envelope.type === EVENT_TYPES.AUDIT_RECORDED &&
+            last.envelope.data.targetId === id &&
+            last.envelope.data.action === action
+            ? last
+            : undefined;
+        },
+        { timeoutMs: 10_000 },
+      );
+    const renamed = await service.request('PATCH', `${ZONES}/${id}`, {
+      user: USERS.orgAdminB,
+      body: { name: 'Renamed zone' },
+    });
+    expect(renamed.statusCode, renamed.body).toBe(200);
+    expect((await auditOf('zone.update')).envelope.data).toMatchObject({
+      labels: { targetLabel: 'Renamed zone' },
+    });
+    const deleted = await service.request('DELETE', `${ZONES}/${id}`, {
+      user: USERS.orgAdminB,
+    });
+    expect(deleted.statusCode, deleted.body).toBe(204);
+    expect((await auditOf('zone.delete')).envelope.data).toMatchObject({
+      labels: { targetLabel: 'Renamed zone' },
     });
   });
 

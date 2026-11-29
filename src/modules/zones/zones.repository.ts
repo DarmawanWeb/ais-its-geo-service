@@ -588,7 +588,9 @@ export class ZoneUnitOfWork {
    * Appends the `audit.recorded.v1` record of an entry to the outbox in
    * this transaction (kit `AuditService.enqueue`): published on
    * `audit.v1.<SERVICE_NAME>` after the commit, never when it rolls back.
-   * Without a principal the actor is the system (seeds).
+   * Without a principal the actor is the system (seeds). The entry's
+   * `labels` (the zone name of this transaction, set by `ZonesService`)
+   * travel with it as `audit.recorded.v1` `labels`.
    *
    * @returns the envelope id.
    */

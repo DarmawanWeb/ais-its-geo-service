@@ -1,6 +1,6 @@
 {
   "name": "ais-its-geo-service",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Zones and geofences registry: validated GeoJSON zones, map layers and the GEO zone snapshot stream",
   "displayName": "AIS ITS Geo Service",
@@ -37,8 +37,8 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@darmawanweb/ais-its-contracts": "^0.4.0",
-    "@darmawanweb/ais-its-nest": "^0.3.0",
+    "@darmawanweb/ais-its-contracts": "^0.4.1",
+    "@darmawanweb/ais-its-nest": "^0.3.1",
     "@nestjs/common": "^12.5.1",
     "@nestjs/core": "^12.5.1",
     "@nestjs/platform-fastify": "^12.5.1",

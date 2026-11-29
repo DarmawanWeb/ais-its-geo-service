@@ -305,11 +305,11 @@ curl -s -X PATCH localhost:3009/api/v2/zones/$ID -H "Authorization: Bearer $TOKE
 This service is the **producer** of the `GEO` stream (it ensures `GEO` and `AUDIT` at boot) and
 consumes no stream.
 
-| Direction | Stream  | Subject                | Type                   | Payload                                                                                                               | Consumers                            |
-| --------- | ------- | ---------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| publishes | `GEO`   | `geo.zone.v1.<zoneId>` | `geo.zone.upserted.v1` | `ZoneSnapshotV1` (`source` → `properties.source`)                                                                     | `safety-zones`, `surveillance-zones` |
-| publishes | `GEO`   | `geo.zone.v1.<zoneId>` | `geo.zone.deleted.v1`  | `ZoneDeletedV1` `{ id, orgId }` (tombstone)                                                                           | `safety-zones`, `surveillance-zones` |
-| publishes | `AUDIT` | `audit.v1.geo`         | `audit.recorded.v1`    | `zone.create`, `zone.update` (`meta.fields`), `zone.delete`, `zone.republish`; seeds as system actor with `meta.seed` | `auth-audit`                         |
+| Direction | Stream  | Subject                | Type                   | Payload                                                                                                                                                                                                      | Consumers                            |
+| --------- | ------- | ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| publishes | `GEO`   | `geo.zone.v1.<zoneId>` | `geo.zone.upserted.v1` | `ZoneSnapshotV1` (`source` → `properties.source`)                                                                                                                                                            | `safety-zones`, `surveillance-zones` |
+| publishes | `GEO`   | `geo.zone.v1.<zoneId>` | `geo.zone.deleted.v1`  | `ZoneDeletedV1` `{ id, orgId }` (tombstone)                                                                                                                                                                  | `safety-zones`, `surveillance-zones` |
+| publishes | `AUDIT` | `audit.v1.geo`         | `audit.recorded.v1`    | `zone.create`, `zone.update` (`meta.fields`), `zone.delete`, `zone.republish`; seeds as system actor with `meta.seed`; the zone's name of the transaction in `labels.targetLabel` (not for `zone.republish`) | `auth-audit`                         |
 
 - `GEO` keeps one message per subject (`max_msgs_per_subject = 1`): the last snapshot or the
   tombstone of each zone, so a new consumer rebuilds the full registry from the stream.

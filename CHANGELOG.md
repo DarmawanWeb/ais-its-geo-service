@@ -6,6 +6,23 @@ All notable changes to `ais-its-geo-service` are documented in this file. The fo
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
+Patch release: `@darmawanweb/ais-its-contracts` 0.4.1 and `@darmawanweb/ais-its-nest` 0.3.1 (kit
+UPGRADING 0.3.0 -> 0.3.1). No migration, no API change; 0.2.0 and 0.2.1 replicas can run side by
+side.
+
+### Changed
+
+- Dependencies: contracts `^0.4.1`, kit `^0.3.1` (the lockfile moves both; one copy of contracts).
+- Audit records of zone changes carry the zone's name of their transaction in `labels.targetLabel`
+  (`zone.create`, `zone.update` — the new name after a rename —, `zone.delete` — the deleted zone's
+  name —, and the seeds' records), written to the outbox with the change by `ZonesService` through
+  `ZoneUnitOfWork.enqueueAudit`; the central audit log keeps the name across later renames and
+  deletions. `zone.republish` (no single target) has none.
+- `openapi.json` regenerated: `POST /zones/republish` (`@RequirePlatformAdmin()`) carries the kit's
+  sentence that API keys are not accepted there (`401 INVALID_API_KEY`) instead of claiming `403`.
+
 ## [0.2.0] - 2026-11-22
 
 Upgrade to `@darmawanweb/ais-its-contracts` 0.4.0 and `@darmawanweb/ais-its-nest` 0.3.0: the
@@ -175,6 +192,7 @@ hardening of the review of 0.1.0.
   `aisits_geo_zone_rejections_total{code}`.
 - Unit tests of the rules and mappings; integration tests against PostGIS and NATS containers.
 
-[Unreleased]: https://github.com/DarmawanWeb/ais-its-geo-service/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/DarmawanWeb/ais-its-geo-service/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/DarmawanWeb/ais-its-geo-service/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/DarmawanWeb/ais-its-geo-service/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DarmawanWeb/ais-its-geo-service/releases/tag/v0.1.0
