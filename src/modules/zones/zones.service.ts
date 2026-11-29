@@ -332,6 +332,7 @@ export class ZonesService {
           targetId: current.id,
           orgId: current.orgId,
           meta: { code: current.code, kind: current.kind },
+          labels: { targetLabel: current.name },
         },
         principal,
         request,
@@ -506,7 +507,8 @@ export class ZonesService {
   }
 
   /**
-   * Appends the snapshot and the audit record of a created or changed zone.
+   * Appends the snapshot and the audit record of a created or changed zone
+   * (with the zone's name as `labels.targetLabel`).
    * The snapshot is measured against the NATS server's `max_payload` before
    * its row is inserted (`enqueueEvent({ maxBytes })`): one the server could
    * never carry rolls the transaction back with `422 ZONE_SNAPSHOT_TOO_LARGE`
@@ -526,7 +528,12 @@ export class ZonesService {
     } catch (error) {
       throw zonePublicationError(error);
     }
-    await unit.enqueueAudit(auditEntry, principal, request);
+    // The zone's name of this transaction (kept across later renames).
+    await unit.enqueueAudit(
+      { ...auditEntry, labels: { targetLabel: zone.name } },
+      principal,
+      request,
+    );
   }
 
   /**
