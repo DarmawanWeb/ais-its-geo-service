@@ -630,7 +630,7 @@
   "info": {
     "title": "AIS Maritime Intelligence — AIS ITS Geo Service",
     "description": "Zones and geofences registry: validated GeoJSON zones, map layers and the GEO zone snapshot stream",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "contact": {}
   },
   "tags": [

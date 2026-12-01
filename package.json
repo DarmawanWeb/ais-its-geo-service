@@ -1,6 +1,6 @@
 {
   "name": "ais-its-geo-service",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "Zones and geofences registry: validated GeoJSON zones, map layers and the GEO zone snapshot stream",
   "displayName": "AIS ITS Geo Service",
