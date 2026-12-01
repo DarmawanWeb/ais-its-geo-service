@@ -452,7 +452,8 @@ From the image: `docker run --rm --env-file .env ghcr.io/darmawanweb/ais-its-geo
   from `GEO`, republish (`403 PLATFORM_ADMIN_REQUIRED` for authority, org admins and viewers;
   bodiless JSON `POST`), the OpenAPI document (`ETag`/`If-Match`, `format: uuid`,
   `x-required-roles`, `etag`, `global`), CORS exposure of `ETag`/`Location`, seeds (geometry,
-  markers, repair record, every legacy Batam part covered and the area of their union,
+  markers, repair record, every legacy Batam part and the sea extension covered and the area of
+  their union, points inside and outside the sea extension,
   idempotency, update mode), and the tiles sources (`zones_tiles` and `zones_tiles_mvt` grants
   with and without `tiles_ro`, global active zones only in the MVT, index use, grants re-applied
   at startup).
@@ -548,10 +549,10 @@ goes through the same validation, outbox and audit trail as the API (system acto
 [`data/legacy/`](data/legacy) are byte-identical copies of the MVP backend's `data/*.json`; the
 SHA-256 of each file is stored in `properties.dataset`.
 
-| Code                     | Kind                | Geometry                                                                                                              | Source file (SHA-256)                             |
-| ------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `mvp-pipeline`           | `pipeline`          | LineString of the 61 KP points in file order, `bufferM` 1 750, KP names as `properties.markers[{ name, lat, lon }]`   | `data/legacy/pipeline.json` (`56f6578f…c767e26b`) |
-| `mvp-batam-transhipment` | `transhipment_area` | MultiPolygon (73 overlapping parts, 795 vertices in the file; 70 parts, 795 vertices after the explicit repair below) | `data/legacy/batam.json` (`524406c9…20cd9763`)    |
+| Code                     | Kind                | Geometry                                                                                                                                                     | Source file (SHA-256)                                                  |
+| ------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `mvp-pipeline`           | `pipeline`          | LineString of the 61 KP points in file order, `bufferM` 1 750, KP names as `properties.markers[{ name, lat, lon }]`                                          | `data/legacy/pipeline.json` (`56f6578f…c767e26b`)                      |
+| `mvp-batam-transhipment` | `transhipment_area` | MultiPolygon: the 73 overlapping parts of the file (795 vertices) plus a sea extension (11 vertices); 47 parts, 591 vertices after the explicit repair below | `data/legacy/batam.json` (`524406c9…20cd9763`) + `batamSeaExtension()` |
 
 Both carry `source` and `properties.note = "MVP dataset, origin to be cited from the thesis"`.
 
@@ -568,9 +569,23 @@ Both carry `source` and `properties.note = "MVP dataset, origin to be cited from
   their own but overlap (parts 17/19, 3/4 and 21/29), so `ST_IsValid` fails (self-intersection):
   the seed — and only the seed — repairs it with
   `ST_Multi(ST_CollectionExtract(ST_MakeValid(geom, 'method=structure'), 3))`, which unions the
-  parts (7 358.689 km², the area of their union; every legacy part stays covered), logs a warning
-  and records the method, GEOS reason (`Self-intersection` near 104.078° E, 0.945° N), location,
-  vertex counts (795 → 795) and part counts (73 → 70) in `properties.geometryRepair`. (Releases
+  parts (every legacy part stays covered), logs a warning and records the method, GEOS reason
+  (`Self-intersection`), location, vertex counts and part counts in `properties.geometryRepair`.
+  The legacy parts alone cover 7 358.689 km² (73 → 70 parts, 795 → 795 vertices).
+- _Batam sea extension_ (0.2.2): the province polygon is land only, so the waters where
+  transhipment happens — Batu Ampar, the Riau Strait between Batam and Bintan, Karimun, the
+  Indonesian side of the Singapore Strait — were outside the area, and since ais-pipeline 0.2.2
+  removed the Batam feed the area is the detector's only source of candidates. The seed therefore
+  adds one sea polygon (`batamSeaExtension()`, 103.40–104.75° E, 0.80–1.20° N) as a 74th part;
+  the repair above unions it with the islands it covers (74 → 47 parts, 806 → 591 vertices,
+  11 464.489 km²). Its northern edge follows points 1–6 of the 1973 Indonesia–Singapore territorial
+  sea boundary shifted 0.02° (≈ 2.2 km) south and is capped at 1.20° N, so the Singapore anchorages
+  (Western/Sudong at ≈ 1.13–1.20° N, Eastern), where ship-to-ship transfers are lawful, stay
+  outside; west of boundary point 1 it stays at 1.15° N. It is an approximation recorded in
+  `properties.seaExtension` and `source`, not a designated transhipment or STS area: edit the
+  geometry in the Zones menu (`PATCH`), and note that `pnpm seed:update` restores the seeded one.
+  A database seeded before 0.2.2 keeps the land-only zone until `pnpm seed:update` (or
+  `node dist/seed.js --update` in the container) runs once. (Releases
   before this fix used the default `linework` method, which builds areas by symmetric difference
   and cut 45 988 m² of overlaps out of the zone — 807 vertices in 73 parts; run
   `pnpm seed:update` once to replace such a stored zone.) The area should be replaced by one
@@ -588,7 +603,8 @@ Both carry `source` and `properties.note = "MVP dataset, origin to be cited from
   pipelines from `GET /zones/geojson` and the zone's `bufferM` (1 750 m). The EWS thresholds
   themselves stay in the safety service (`EWS_DANGER_M`, `EWS_WARNING_M`).
 - **Batam area**: unused by the legacy backend (transhipment relied on the Batam AIS feed flag);
-  seeded as the `transhipment_area` of spec §13.6 for the surveillance detector.
+  seeded as the `transhipment_area` of spec §13.6 for the surveillance detector, extended over the
+  surrounding sea since 0.2.2 (the Batam feed is gone, so the area alone selects candidates).
 - Zone CRUD, tenancy, validation, tiles and the `GEO` stream are new in v2 (no legacy counterpart).
 
 ## Methodology & references

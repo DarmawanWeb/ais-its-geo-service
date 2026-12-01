@@ -123,6 +123,89 @@ export function pipelineSeedZone(
   };
 }
 
+/**
+ * Offset of the sea extension's northern edge south of the Indonesia–
+ * Singapore territorial sea boundary, degrees of latitude (about 2.2 km):
+ * keeps vessels anchored at the edge of the Singapore anchorages (Western/
+ * Sudong, Eastern), where ship-to-ship transfers are lawful, outside the area.
+ *
+ * Units: degrees.
+ *
+ * @method data.batam_area
+ */
+export const BATAM_SEA_BOUNDARY_OFFSET_DEG = 0.02;
+
+/** Northernmost latitude of the sea extension east of the boundary dip, degrees. */
+export const BATAM_SEA_MAX_LAT = 1.2;
+
+/**
+ * Points 1–6 of the Indonesia–Singapore territorial sea boundary in the
+ * Singapore Strait (agreement of 25 May 1973), `[lon, lat]`, west to east.
+ * Used only to keep the sea extension on the Indonesian side; quoted from
+ * the published treaty coordinates, not a legal limit of this system.
+ *
+ * Units: degrees (WGS84 assumed).
+ *
+ * @see https://treaties.un.org (Indonesia–Singapore, territorial seas, 1973)
+ */
+export const INDONESIA_SINGAPORE_BOUNDARY_1973: readonly (readonly [
+  number,
+  number,
+])[] = [
+  [103.67072, 1.17944], // 1: 01°10'46.0"N 103°40'14.6"E
+  [103.74069, 1.13036], // 2: 01°07'49.3"N 103°44'26.5"E
+  [103.805, 1.17144], // 3: 01°10'17.2"N 103°48'18.0"E
+  [103.85983, 1.19597], // 4: 01°11'45.5"N 103°51'35.4"E
+  [103.88075, 1.20725], // 5: 01°12'26.1"N 103°52'50.7"E
+  [104.03333, 1.2695], // 6: 01°16'10.2"N 104°02'00.0"E
+];
+
+/** Five decimals (about 1 m), so the ring is stable byte for byte. */
+const round5 = (value: number): number => Math.round(value * 1e5) / 1e5;
+
+/**
+ * The sea added to the Batam transhipment area: the waters between Batam,
+ * Bintan and Karimun and the Indonesian side of the Singapore Strait,
+ * 103.40–104.75° E, 0.80–1.20° N. Its northern edge follows the 1973
+ * boundary points shifted {@link BATAM_SEA_BOUNDARY_OFFSET_DEG} south (the
+ * boundary dips to 1.13° N off the Singapore western anchorages) and is
+ * capped at {@link BATAM_SEA_MAX_LAT}; west of point 1 it stays at 1.15° N
+ * (Indonesia–Malaysia waters off Karimun). One exterior ring, counter-
+ * clockwise, closed. An approximation for the detector, editable in the
+ * Zones menu; not a designated transhipment or STS area.
+ *
+ * Units: degrees (WGS84 assumed).
+ *
+ * @method data.batam_area
+ */
+export function batamSeaExtension(): [number, number][][] {
+  const north = INDONESIA_SINGAPORE_BOUNDARY_1973.map(
+    ([lon, lat]) =>
+      [lon, round5(lat - BATAM_SEA_BOUNDARY_OFFSET_DEG)] as [number, number],
+  );
+  const last = north.length - 1;
+  // Where the shifted boundary between points 5 and 6 reaches the cap.
+  const [lon5, lat5] = north[last - 1] ?? [0, 0];
+  const [lon6, lat6] = north[last] ?? [0, 0];
+  const capLon = round5(
+    lon5 + ((BATAM_SEA_MAX_LAT - lat5) / (lat6 - lat5)) * (lon6 - lon5),
+  );
+  const westToCap = north.slice(0, last); // points 1–5, all below the cap
+  const ring: [number, number][] = [
+    [103.4, 0.8],
+    [104.75, 0.8],
+    [104.75, BATAM_SEA_MAX_LAT],
+    [capLon, BATAM_SEA_MAX_LAT],
+    ...westToCap.reverse(),
+    [103.4, 1.15],
+    [103.4, 0.8],
+  ];
+  return [ring];
+}
+
+/** Bounding box of {@link batamSeaExtension}: `[minLon, minLat, maxLon, maxLat]`. */
+export const BATAM_SEA_EXTENSION_BBOX = [103.4, 0.8, 104.75, 1.2] as const;
+
 /** Legacy `data/batam.json`: a FeatureCollection with one MultiPolygon feature. */
 const LegacyBatamSchema = z.object({
   type: z.literal('FeatureCollection'),
@@ -145,11 +228,16 @@ const LegacyBatamSchema = z.object({
 /**
  * The Batam transhipment area of the MVP as one global `transhipment_area`
  * zone: the MultiPolygon of legacy `data/batam.json` (73 parts, 795
- * vertices; the Kepulauan Riau province polygon, KODE_PROV 21). The legacy
- * code never read the file (transhipment used the Batam AIS feed flag); it
- * is NOT an authoritative transhipment, STS or anchorage area. Its parts
- * overlap (`ST_IsValid`: self-intersection), so the seed repairs it
- * explicitly and records the repair. Buffer 0 m, no geofence alerts.
+ * vertices; the Kepulauan Riau province polygon, KODE_PROV 21) plus the
+ * sea of {@link batamSeaExtension} as a 74th part. The province polygon is
+ * land only, so the waters where transhipment happens (Batu Ampar, the
+ * Indonesian side of the Singapore Strait) were outside the area; since
+ * ais-pipeline 0.2.2 removed the Batam feed, the area is the detector's only
+ * source of candidates. The legacy code never read the file (transhipment
+ * used the Batam AIS feed flag); neither part is an authoritative
+ * transhipment, STS or anchorage area. The parts overlap (`ST_IsValid`:
+ * self-intersection), so the seed repairs the geometry explicitly, which
+ * unions them, and records the repair. Buffer 0 m, no geofence alerts.
  *
  * Units: degrees (WGS84 datum assumed).
  *
@@ -172,15 +260,27 @@ export function batamSeedZone(
       code: BATAM_ZONE_CODE,
       name: 'Batam transhipment area (MVP dataset)',
       kind: 'transhipment_area',
-      geometry: feature.geometry,
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [...feature.geometry.coordinates, batamSeaExtension()],
+      },
       bufferM: 0,
       alertOnEnter: false,
       active: true,
-      source: `legacy MVP backend ${dataset.path} (ais-its-cii-seemp-be data/batam.json)`,
+      source: `legacy MVP backend ${dataset.path} (ais-its-cii-seemp-be data/batam.json) + approximate sea extension (properties.seaExtension)`,
       properties: {
-        note: `${MVP_DATASET_NOTE}. Province land polygon (Kepulauan Riau), not an authoritative transhipment area definition`,
+        note: `${MVP_DATASET_NOTE}. Province land polygon (Kepulauan Riau) extended over the surrounding sea (approximate, editable in the Zones menu); not an authoritative transhipment area definition`,
         methodId: 'data.batam_area',
         dataset: { ...dataset },
+        seaExtension: {
+          description:
+            'Waters of Batam, Bintan and Karimun and the Indonesian side of the Singapore Strait, added so the transhipment detector sees vessels at sea (the province polygon is land only)',
+          bbox: [...BATAM_SEA_EXTENSION_BBOX],
+          northernEdge: `Indonesia–Singapore territorial sea boundary of 1973 (points 1–6) shifted ${String(BATAM_SEA_BOUNDARY_OFFSET_DEG)}° south, capped at ${String(BATAM_SEA_MAX_LAT)}° N: the Singapore anchorages (lawful ship-to-ship transfers) stay outside`,
+          approximate: true,
+          editing:
+            'Edit the geometry in the Zones menu; `seed --update` restores this one',
+        },
         ...(feature.properties.PROVINSI === undefined
           ? {}
           : { province: feature.properties.PROVINSI }),

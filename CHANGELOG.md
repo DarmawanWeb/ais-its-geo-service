@@ -6,6 +6,31 @@ All notable changes to `ais-its-geo-service` are documented in this file. The fo
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-02
+
+Seed change only: no migration, no API change; 0.2.1 and 0.2.2 replicas can run side by side.
+
+### Changed
+
+- The Batam transhipment seed zone (`mvp-batam-transhipment`, `data.batam_area`) is extended over
+  the surrounding sea. The legacy `data/batam.json` is the land polygon of Kepulauan Riau, so
+  vessels at sea off Batu Ampar, in the Riau Strait or on the Indonesian side of the Singapore
+  Strait were outside the area — and since ais-pipeline 0.2.2 removed the Batam feed, the
+  surveillance detector takes transhipment candidates from `transhipment_area` zones only. The
+  seed adds one sea polygon (`batamSeaExtension()`: 103.40–104.75° E, 0.80–1.20° N, northern edge
+  on the 1973 Indonesia–Singapore territorial sea boundary points shifted 0.02° south and capped at
+  1.20° N, so the Singapore anchorages stay outside) as a 74th part; the existing explicit
+  `ST_MakeValid(…, 'method=structure')` repair unions it with the islands (74 → 47 parts,
+  806 → 591 vertices, 11 464.489 km²). `source` and `properties.seaExtension` record the extension
+  as an approximation, editable in the Zones menu. `data/legacy/batam.json` is unchanged
+  (byte-identical, same SHA-256).
+
+### Upgrade
+
+- A stored zone keeps its land-only geometry until the seed runs in update mode once:
+  `pnpm seed:update` (or `node dist/seed.js --update` in the container). Update mode also resets
+  operator edits of the seeded zones.
+
 ## [0.2.1] - 2026-11-29
 
 Patch release: `@darmawanweb/ais-its-contracts` 0.4.1 and `@darmawanweb/ais-its-nest` 0.3.1 (kit
